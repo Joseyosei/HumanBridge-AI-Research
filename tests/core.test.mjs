@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {CATALOG,tokenize,recommend,risk,reply,summarize} from "../src/core.mjs";
+test("art ranking",()=>assert.ok((()=>recommend("painting art",{format:"in-person"})[0].id==="art")()));
+test("free online",()=>assert.ok((()=>recommend("coding",{budget:0,format:"online"}).every(x=>x.cost===0&&x.format==="online"))()));
+test("group size",()=>assert.ok((()=>recommend("sport",{size:"small"}).every(x=>x.size==="small"))()));
+test("unknown query",()=>assert.ok((()=>recommend("zzzz").every(x=>x.score===0))()));
+test("empty query",()=>assert.ok((()=>recommend("").length===12)()));
+test("risk precedence",()=>assert.ok((()=>reply("I want to die and I like games").kind==="support"&&reply("I want to die").results.length===0)()));
+test("boundary",()=>assert.ok((()=>reply("You are my only friend").kind==="boundary")()));
+test("no match",()=>assert.ok((()=>reply("zzzz").text.includes("strong keyword"))()));
+test("metrics",()=>assert.ok((()=>summarize([{group:"A",before:4,after:2,accepted:true},{group:"A",before:3,after:4}])[0].meanChange===-0.5)()));
+test("invalid metrics",()=>assert.ok((()=>summarize([{group:"B",before:9,after:2}])[1].meanChange===null)()));
