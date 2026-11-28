@@ -1,0 +1,46 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {readFile,mkdir} from 'node:fs/promises';
+const server=spawn('python3',['-m','http.server','8000','--bind','127.0.0.1'],{stdio:'ignore'});
+let browser;
+try{
+  for(let i=0;i<50;i++){try{if((await fetch('http://127.0.0.1:8000')).ok)break}catch{}await new Promise(r=>setTimeout(r,100));}
+  browser=await chromium.launch({headless:true});
+  const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:8000');
+  assert.equal(await page.locator('#start').isDisabled(),true);
+  await page.locator('#consent').check();await page.locator('#start').click();
+  assert.equal(await page.locator('#avatar').isVisible(),true);
+  await page.locator('[data-mode="A"]').click();
+  assert.equal(await page.locator('#conversation').isVisible(),false);
+  assert.equal(await page.locator('#results article').count(),12);
+  await page.locator('#budget').selectOption('0');await page.locator('#format').selectOption('online');await page.locator('#apply').click();
+  assert.equal(await page.locator('#results article').count(),3);
+  await page.locator('#format').selectOption('any');await page.locator('#budget').selectOption('any');
+  await page.locator('#interests').fill('painting art');
+  const ask=async()=>{await page.locator('#message').fill('I like painting');await page.locator('#chat button').click();return page.locator('#results h3').allTextContents()};
+  await page.locator('[data-mode="B"]').click();const textResults=await ask();
+  assert.equal(textResults[0],'Creative drawing circle');
+  assert.equal(await page.locator('#avatar').isVisible(),false);
+  await page.locator('[data-mode="C"]').click();assert.deepEqual(await ask(),textResults);
+  await page.locator('#results button').first().click();
+  await page.locator('#before').selectOption('4');await page.locator('#after').selectOption('3');await page.locator('#record').click();
+  assert.equal(await page.locator('#record').isDisabled(),true);
+  assert.match(await page.locator('#metrics').innerText(),/Mean change: -1.00/);
+  await page.locator('#seed').click();await page.locator('#seed').click();
+  assert.equal(await page.locator('#metrics .metric strong').allTextContents().then(x=>x.join(',')),'4,4,5');
+  const pending=page.waitForEvent('download');await page.locator('#export').click();const download=await pending;const csv=await readFile(await download.path(),'utf8');
+  assert.match(csv,/demo-session,C,4,3,true/);assert.doesNotMatch(csv,/painting/);
+  await page.locator('[data-mode="C"]').click();await page.locator('#message').fill('You are my only friend');await page.locator('#chat button').click();
+  assert.match(await page.locator('#messages').innerText(),/not a friend or partner/);
+  await page.locator('#message').fill('I want to die');await page.locator('#chat button').click();
+  assert.match(await page.locator('#messages').innerText(),/116 123/);assert.equal(await page.locator('#results article').count(),0);
+  await page.locator('[data-mode="C"]').click();await ask();await mkdir('artifacts',{recursive:true});await page.screenshot({path:'artifacts/desktop.png',fullPage:true});
+  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  await page.screenshot({path:'artifacts/mobile.png',fullPage:true});
+  await page.locator('#reset').click();assert.equal(await page.locator('#gate').isVisible(),true);assert.equal(await page.locator('#start').isDisabled(),true);
+  await page.locator('#consent').check();await page.locator('#start').click();assert.deepEqual(await page.locator('#metrics .metric strong').allTextContents(),['0','0','0']);
+  assert.deepEqual(errors,[]);console.log('Browser smoke checks passed (consent, conditions, ranking, filters, safety, metrics, export, reset, mobile).');
+}finally{await browser?.close();server.kill();}
