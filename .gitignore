@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Live pilot
+.env.live
+node_modules/
+live/vendor/
+artifacts/

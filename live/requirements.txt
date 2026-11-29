@@ -1,0 +1,6 @@
+livekit-agents[tavus]>=1.8.1,<1.9
+livekit-plugins-nvidia[personaplex]>=1.8.1,<1.9
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+python-dotenv>=1,<2
+httpx>=0.28,<1

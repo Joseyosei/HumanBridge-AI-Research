@@ -1,0 +1,22 @@
+name: Live pilot integration checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r live/requirements.txt
+      - run: python -m unittest live.test_api -v
+      - run: python -c "from live.agent import server; from livekit.plugins import nvidia,tavus; assert hasattr(nvidia,'realtime'); assert hasattr(tavus,'AvatarSession')"
+      - run: npm install --no-save --package-lock=false livekit-client@2.25.0
+      - run: python live/install_client.py
+      - run: node --check live/live.mjs

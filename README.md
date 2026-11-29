@@ -1,6 +1,9 @@
 # HumanBridge AI Research
 **Small steps. Real connections.** A local-first MSc AI research demonstration for adults aged 18–40. Inspired by audiovisual assistants, not an implementation of Nuplex or Emma.
 
+## New: live neural avatar pilot
+See [HumanBridge Live setup](docs/live.md). Run the configured private LiveKit/PersonaPlex/Tavus worker and API, then visit `/live`. This requires GPU inference and provider credentials; no live model is bundled or deployed.
+
 ## Run the demonstration
 Requirements: Python 3 and a modern browser. Node.js 20+ for tests. No API keys, paid services, npm install, or database.
 ```sh
