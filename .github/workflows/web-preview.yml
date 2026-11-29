@@ -1,0 +1,15 @@
+name: Vercel static preview checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build-web.mjs
+      - run: test -f dist/index.html && test -f dist/live/index.html && test -f dist/src/core.mjs && test ! -f dist/live/api.py && test ! -f dist/live/agent.py
+      - run: node --input-type=module -e "import fs from 'node:fs'; if(JSON.parse(fs.readFileSync('dist/api/status.json')).configured) process.exit(1)"
