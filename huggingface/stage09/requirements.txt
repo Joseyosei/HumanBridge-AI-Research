@@ -1,0 +1,11 @@
+numpy>=1.26,<2.3
+torch>=2.8,<3
+spaces
+safetensors>=0.4
+einops>=0.7
+sentencepiece>=0.2
+sphn>=0.1.4,<0.2
+tqdm
+huggingface_hub>=0.34
+pyloudnorm
+aiohttp

@@ -227,3 +227,5 @@ __marimo__/
 node_modules/
 live/vendor/
 artifacts/
+
+.hf-stage09/
