@@ -23,3 +23,6 @@ If startup fails, inspect Space Logs (redact secrets). If quota expires, stop or
 
 ## Research framing
 For initial engineering validation only, not a participant trial. Retain bridging rather than substitution, bounded use, no manipulation, privacy and human oversight, co-design. Document what the model actually does and distinguish speech generation from clinical or social outcome claims.
+
+## ZeroGPU startup remediation (stage09-fix-02)
+A reported AcceleratorError during eager loading is consistent with NVIDIA's direct CUDA checkpoint loading not working under startup emulation. The revised app downloads model files at startup without constructing CUDA models. GPU model initialization takes place inside replay's allocated GPU task, an intentionally slower workaround. This requires testing on the actual Space; the 120-second task budget may still be insufficient. Startup and GPU diagnostics report phase, exception class and limited stack locations without printing exception messages or tokens. Re-upload just the updated app.py after pulling main (all other Space assets already uploaded). GPU time is now measured including model initialization. Do not interpret a successful download as successful inference.

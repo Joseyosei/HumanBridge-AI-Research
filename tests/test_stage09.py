@@ -33,5 +33,36 @@ class AudioTests(unittest.TestCase):
         np.testing.assert_equal(fit_output([np.ones(5)],2),[1,1])
         with self.assertRaises(ValueError): fit_output([],4)
 
+
+
+class StartupSafetyTests(unittest.TestCase):
+    def test_startup_only_downloads_files(self):
+        import ast
+        path = Path(__file__).resolve().parents[1] / "huggingface" / "stage09" / "app.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        funcs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+        def calls(node):
+            return {x.func.attr for x in ast.walk(node) if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute)}
+        self.assertFalse({"get_mimi", "get_moshi_lm", "cuda", "to", "is_available"} & calls(funcs["load_assets"]))
+        self.assertTrue({"get_mimi", "get_moshi_lm"} <= calls(funcs["replay"]))
+        self.assertTrue(any(isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == "GPU" for d in funcs["replay"].decorator_list))
+    def test_diagnostics_do_not_use_exception_message(self):
+        import ast
+        path = Path(__file__).resolve().parents[1] / "huggingface" / "stage09" / "app.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "safe_failure")
+        import traceback
+        namespace = {"Path": Path, "traceback": traceback, "BUILD": "test"}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), "diagnostic", "exec"), namespace)
+        import contextlib, io
+        log = io.StringIO()
+        try:
+            raise RuntimeError("secret-header-value")
+        except RuntimeError as exc:
+            with contextlib.redirect_stdout(log):
+                msg = namespace["safe_failure"]("test stage", exc)
+        self.assertNotIn("secret-header-value", log.getvalue()+msg)
+        self.assertIn("RuntimeError", msg)
+
 if __name__ == "__main__":
     unittest.main()
