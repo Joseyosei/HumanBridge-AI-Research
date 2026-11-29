@@ -20,3 +20,4 @@ jobs:
       - run: npm install --no-save --package-lock=false livekit-client@2.25.0
       - run: python live/install_client.py
       - run: node --check live/live.mjs
+      - run: python -c "from fastapi.testclient import TestClient; from live.api import app; r=TestClient(app).get('/live-assets/vendor/livekit-client.umd.js'); assert r.status_code == 200 and len(r.content)>100000"

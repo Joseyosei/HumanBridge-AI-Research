@@ -80,5 +80,18 @@ def live():
     return FileResponse(ROOT / "live" / "index.html")
 
 app.mount("/src", StaticFiles(directory=ROOT/"src"), name="baseline")
-app.mount("/live-assets", StaticFiles(directory=ROOT/"live"), name="live")
+@app.get("/live-assets/live.css")
+def live_css():
+    return FileResponse(ROOT/"live"/"live.css", media_type="text/css")
+
+@app.get("/live-assets/live.mjs")
+def live_js():
+    return FileResponse(ROOT/"live"/"live.mjs", media_type="application/javascript")
+
+@app.get("/live-assets/vendor/livekit-client.umd.js")
+def live_sdk():
+    path = ROOT/"live"/"vendor"/"livekit-client.umd.js"
+    if not path.is_file():
+        raise HTTPException(503, "Install the browser SDK first.")
+    return FileResponse(path, media_type="application/javascript")
 app.mount("/docs", StaticFiles(directory=ROOT/"docs"), name="docs")
