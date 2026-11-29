@@ -1,3 +1,5 @@
 # Hosting
 Vercel hosts the static research preview only. Use repository root, Framework Preset Other, build command node scripts/build-web.mjs, output dist, no install command. The live route explicitly remains unconfigured and does not request a microphone or issue tokens. No API keys belong in the public preview.
 The private live FastAPI server and persistent LiveKit worker are separate. Run on a university or approved GPU environment as described in live.md. To serve real calls to external participants, first deploy an authenticated HTTPS application backend and worker with a private model endpoint, quota and session admission controls, provider consent and safety review. Do not expose the loopback pilot server or use serverless in-memory admission controls for public access. Vercel is not the PersonaPlex GPU inference host.
+
+The web builder resolves source paths from its own location and writes dist/ under the build working directory. A compatibility entrypoint in live/scripts supports builds whose project root was accidentally set to live/ (enable access to files outside the root). Preferred project root is still the repository root. Use Node 22.

@@ -13,3 +13,9 @@ jobs:
       - run: node scripts/build-web.mjs
       - run: test -f dist/index.html && test -f dist/live/index.html && test -f dist/src/core.mjs && test ! -f dist/live/api.py && test ! -f dist/live/agent.py
       - run: node --input-type=module -e "import fs from 'node:fs'; if(JSON.parse(fs.readFileSync('dist/api/status.json')).configured) process.exit(1)"
+
+      - name: Verify alternate live directory build
+        working-directory: live
+        run: |
+          node scripts/build-web.mjs
+          test -f dist/index.html && test -f dist/live/index.html && test ! -f dist/live/agent.py

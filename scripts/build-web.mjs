@@ -1,10 +1,14 @@
 import { mkdir, copyFile, rm, writeFile, readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const source = p => resolve(root,p);
 await rm('dist',{recursive:true,force:true});
 for(const path of ['src','docs','live','live-assets','api']) await mkdir('dist/'+path,{recursive:true});
-for(const file of ['index.html','src/style.css','src/app.mjs','src/core.mjs','docs/research.md','docs/architecture.md','docs/demo.md','docs/live.md']) await copyFile(file,'dist/'+file);
-await copyFile('live/live.css','dist/live-assets/live.css');
-const live = (await readFile('live/index.html','utf8'))
+for(const file of ['index.html','src/style.css','src/app.mjs','src/core.mjs','docs/research.md','docs/architecture.md','docs/demo.md','docs/live.md']) await copyFile(source(file),'dist/'+file);
+await copyFile(source('live/live.css'),'dist/live-assets/live.css');
+const live = (await readFile(source('live/index.html'),'utf8'))
   .replace(/<script defer src="\/live-assets\/vendor\/[^"]+"><\/script>/,'')
   .replace(/<script type="module" src="\/live-assets\/live.mjs"><\/script>/,'')
   .replace('Checking configuration…','Live inference is not connected to this public preview. Use the private GPU worker setup.')
