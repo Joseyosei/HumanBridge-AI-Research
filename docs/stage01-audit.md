@@ -1,4 +1,4 @@
-# Stage 01 — Full system audit and repair
+# Stage 01 â€” Full system audit and repair
 
 **Audit date:** 1 December 2026  
 **Scope:** tracked repository plus the pre-existing workspace-only files `modal_personaplex.py` and `HumanBridge-AI-Research/`.  
@@ -12,11 +12,11 @@ No model was deployed, no provider was contacted, no real-world activities or re
 
 ## Follow-up deployment check
 
-A read-only Vercel account check found two READY production projects for this repository: `live` and the duplicate `live-zmd3`. The canonical `live` project is SSO protected; neither project has configured environment variables. The local `.env.live` has all required configuration fields, and the API readiness check returns configured, but those local values are not available to either hosted deployment. No provider values were displayed.
+The canonical Vercel project `live` remains SSO protected; the duplicate project `live-zmd3` was not changed. The authorized test branch `codex/private-live-test-2026-12-01` has a READY Preview deployment for commit `f431911070e62e4dde1a0548918dc8fef74dbffe`. A protected `/api/status` request returned HTTP 200 and `configured:true` before the worker was provisioned. Ten values from local `.env.live` were stored as sensitive Preview-only variables; none were printed. The Preview activation flag was subsequently set to `no` so an unprovisioned call cannot be started. A follow-up Preview build is being triggered from this report update.
 
-The repository now has a same-origin Vercel Function entrypoint, a pinned LiveKit browser SDK build dependency, and a Python 3.12 LiveKit worker Dockerfile. These are source changes only; no Vercel project or LiveKit worker was deployed. A real Lucy video stream still requires the account's Tavus face to be verified and the worker/API to be deployed and tested. The private SSO boundary is retained; public participant access still requires shared admission controls and review.
+The API now includes an explicit `HB_LIVEKIT_AGENT_DEPLOYMENT` setting and emits the selected deployment in the room token. A unit test verifies that `staging` is present in the token. LiveKit Cloud's read-only agent list returned no existing agents. Provisioning was blocked by automatic approval review: the first `lk agent create` operation also creates a reserved production deployment, uploads worker secrets to that agent, and may incur ongoing charges. No agent or worker was created and no provider secrets were sent to LiveKit. The approval covered a staging test, not that production-side prerequisite. LiveKit staging, PersonaPlex, Tavus video, and an end-to-end call therefore remain unverified.
 
-Follow-up source checks passed: `node tests/core.test.mjs` (10/10), `python -m unittest live.test_api -v` (9/9), `python -m unittest discover -s tests -p "test_*.py" -v` (6/6), static build, Python compilation, Node syntax checks, `npm ci --dry-run`, and built-page checks. The worker image build could not run because the local Docker daemon is not running. The hosted functions and provider chain remain untested.
+Follow-up checks passed: `node tests/core.test.mjs` (10/10), `python -m unittest live.test_api -v` (10/10), `python -m unittest discover -s tests -p "test_*.py" -v` (6/6), static build, JavaScript syntax checks, Python compilation, offline npm lock check, and `git diff --check`. The worker image build could not run because the local Docker daemon is not running. The hosted API status route was verified; the hosted join path and provider chain were not exercised with a call.
 
 ## Findings and repairs
 
@@ -46,8 +46,8 @@ Follow-up source checks passed: `node tests/core.test.mjs` (10/10), `python -m u
 | `node --check` for app, core, live client and build/smoke scripts | **Passed.** |
 | `node scripts/build-web.mjs` | **Passed:** static preview generated with `configured:false` and no worker/API code. |
 | `python -m unittest discover -s tests -p "test_*.py" -v` | **Passed:** 6/6 PersonaPlex audio utility tests. |
-| `python -m unittest live.test_api -v` | **Passed:** 7/7 API tests, including Modal credentials, URL validation, consent, token issuance, throttling and secret-file access. |
-| `python -m compileall -q live huggingface/stage09 scripts modal_personaplex.py` | **Passed:** Python syntax compilation. |
+| `python -m unittest live.test_api -v` | **Passed:** 10/10 API tests, including Vercel handlers and explicit staging dispatch in the token. |
+| `python -m compileall -q api live scripts modal_personaplex.py` | **Passed:** Python syntax compilation. |
 | `node scripts/browser-smoke.mjs` | **Could not start:** `playwright` is missing from local Node modules. |
 | Live worker import | **Blocked:** OS Application Control rejected the installed native extension; the Python 3.14 host is also outside the documented live runtime. |
 | Full PersonaPlex inference / LiveKit call / Tavus video | **Not run:** local model dependencies are absent, the available GPU is below the documented planning assumption, and no external provider session was started. |
@@ -59,16 +59,17 @@ Follow-up source checks passed: `node tests/core.test.mjs` (10/10), `python -m u
 
 | Stage | Work | Completion evidence |
 | --- | --- | --- |
-| 01 — Full system audit | Record architecture, configuration, dependencies, verified failures, foundational fixes and outstanding limits. | This report; config/API tests and static build pass. |
-| 02 — Backend and deployment | Keep the live API private; verify token grants, room dispatch, CORS/host boundaries, secret handling and static/live deployment separation. Replace process-local admission limits before any shared deployment. | Supported-runtime API checks and an explicit deployment review; no public live endpoint without authentication and quota controls. |
-| 03 — PersonaPlex | Build from the pinned upstream revision; verify model license/token, Modal or private GPU startup, authenticated WebSocket handshake, cold start, audio framing, interruption and measured latency. | Recorded fictional-only engineering run with provider logs redacted; no claim based on configuration presence alone. |
-| 04 — LiveKit | Verify worker registration, room dispatch, client SDK loading, microphone publication, returned audio, mute/end behavior, reconnect and three-minute shutdown. | Successful end-to-end test room using synthetic scenarios, plus failure-path checks. |
-| 05 — Avatar | Verify licensed face/PAL configuration, join timeout, real video/audio tracks, teardown and audiovisual timing under interruption. | Real Tavus stream observed and timing documented; unavailable or simulated video must remain clearly labelled. |
-| 06 — Human connection engine | Preserve the explainable baseline. If adding real opportunities, use verified, accessible sources and clear cost, location, availability and organiser provenance. | Relevance/accessibility review and human verification path; never present the existing synthetic catalogue as live listings. |
-| 07 — ELSEA safeguards | Review consent, privacy, retention, age gating, dependence prevention, output safety, human oversight and escalation with qualified institutional reviewers. Add independent safeguards before any participant access. | Documented threat/safety review and approved operating procedure; prompting alone is not moderation. |
-| 08 — Loneliness prediction | Defer logistic regression until data collection is approved and an appropriate, documented dataset is available. Predefine target, splits, calibration, bias checks and evaluation. | Reproducible validation with uncertainty and limitations; no synthetic or invented research results. |
-| 09 — Testing and deployment | Run Node and Python suites, browser checks, clean Space packaging, dependency/security review and supported-environment integration checks. | Green CI and a reproducible presentation/demo checklist; production readiness requires separate approval. |
+| 01 â€” Full system audit | Record architecture, configuration, dependencies, verified failures, foundational fixes and outstanding limits. | This report; config/API tests and static build pass. |
+| 02 â€” Backend and deployment | Keep the live API private; verify token grants, room dispatch, CORS/host boundaries, secret handling and static/live deployment separation. Replace process-local admission limits before any shared deployment. | Supported-runtime API checks and an explicit deployment review; no public live endpoint without authentication and quota controls. |
+| 03 â€” PersonaPlex | Build from the pinned upstream revision; verify model license/token, Modal or private GPU startup, authenticated WebSocket handshake, cold start, audio framing, interruption and measured latency. | Recorded fictional-only engineering run with provider logs redacted; no claim based on configuration presence alone. |
+| 04 â€” LiveKit | Verify worker registration, room dispatch, client SDK loading, microphone publication, returned audio, mute/end behavior, reconnect and three-minute shutdown. | Successful end-to-end test room using synthetic scenarios, plus failure-path checks. |
+| 05 â€” Avatar | Verify licensed face/PAL configuration, join timeout, real video/audio tracks, teardown and audiovisual timing under interruption. | Real Tavus stream observed and timing documented; unavailable or simulated video must remain clearly labelled. |
+| 06 â€” Human connection engine | Preserve the explainable baseline. If adding real opportunities, use verified, accessible sources and clear cost, location, availability and organiser provenance. | Relevance/accessibility review and human verification path; never present the existing synthetic catalogue as live listings. |
+| 07 â€” ELSEA safeguards | Review consent, privacy, retention, age gating, dependence prevention, output safety, human oversight and escalation with qualified institutional reviewers. Add independent safeguards before any participant access. | Documented threat/safety review and approved operating procedure; prompting alone is not moderation. |
+| 08 â€” Loneliness prediction | Defer logistic regression until data collection is approved and an appropriate, documented dataset is available. Predefine target, splits, calibration, bias checks and evaluation. | Reproducible validation with uncertainty and limitations; no synthetic or invented research results. |
+| 09 â€” Testing and deployment | Run Node and Python suites, browser checks, clean Space packaging, dependency/security review and supported-environment integration checks. | Green CI and a reproducible presentation/demo checklist; production readiness requires separate approval. |
 
 ## Remaining verification gates
 
-Stage 01 is complete, and Stage 02 can proceed. The live provider chain is not proven functional: a supported Python/Linux worker environment, a real PersonaPlex GPU endpoint, LiveKit dispatch and browser session, and a licensed Tavus stream are still required to validate it. The local browser smoke test also needs Playwright. Do not describe the live avatar as working or use it with research participants until those checks succeed.
+Stage 01 audit and foundational source repairs are complete. The authorized staging test is blocked pending approval for LiveKit's reserved initial production deployment. Do not proceed to a live call or describe the provider chain as functional. The live provider chain is not proven functional: a supported Python/Linux worker environment, a real PersonaPlex GPU endpoint, LiveKit dispatch and browser session, and a licensed Tavus stream are still required to validate it. The local browser smoke test also needs Playwright. Do not describe the live avatar as working or use it with research participants until those checks succeed.
+

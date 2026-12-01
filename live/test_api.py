@@ -1,5 +1,6 @@
 import os
 import json
+import base64
 import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
@@ -90,7 +91,16 @@ class GateTest(unittest.TestCase):
         self.assertIn("token",result.json())
         self.assertEqual(result.headers["cache-control"],"no-store")
         self.assertEqual(self.client.post("/api/join",json=data).status_code,429)
+    @patch.dict(os.environ,{**ENV,"HB_LIVEKIT_AGENT_DEPLOYMENT":"staging"})
+    def test_join_targets_configured_livekit_deployment(self):
+        result = self.client.post("/api/join",json={"consent":True,"adult":True})
+        self.assertEqual(result.status_code,200,result.text)
+        payload = json.loads(base64.urlsafe_b64decode(result.json()["token"].split(".")[1] + "==="))
+        agent = payload["roomConfig"]["agents"][0]
+        self.assertEqual(agent["agentName"],"humanbridge-live")
+        self.assertEqual(agent["deployment"],"staging")
     def test_secrets_not_served(self):
         self.assertEqual(self.client.get("/.env.live").status_code,404)
         self.assertEqual(self.client.get("/live").status_code,200)
         self.assertNotIn("TAVUS_API_KEY",self.client.get("/live").text)
+
