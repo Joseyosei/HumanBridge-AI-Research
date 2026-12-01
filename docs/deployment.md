@@ -5,4 +5,5 @@ The live page stays unavailable until the Vercel project has the server-only val
 
 The `live-zmd3` Vercel project is a separate duplicate deployment. The canonical repository-root project is named `live`. The compatibility builder in `live/scripts` supports builds whose project root is `live/`; use the repository root for the full site and API. Use Node 22 and Python 3.12.
 For the private test, provider values are stored as sensitive Preview-only variables in the canonical `live` project; production variables were not created or changed. `HB_ENABLE_LIVE_DEMO` is set to `no` until a staging worker exists. LiveKit currently has no registered agent. Its CLI creates a reserved production deployment during first-agent registration, so the staging deployment and one-call test are paused pending explicit approval for that prerequisite.
+The duplicate `live-zmd3` Preview project was aligned to this configuration after its build skipped dependency installation and then failed to find the LiveKit SDK. It now uses `npm ci`, the repository build command/output, and Node 22.x; its SSO protection remains enabled.
 
