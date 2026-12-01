@@ -1,0 +1,74 @@
+# Stage 01 — Full system audit and repair
+
+**Audit date:** 1 December 2026  
+**Scope:** tracked repository plus the pre-existing workspace-only files `modal_personaplex.py` and `HumanBridge-AI-Research/`.  
+**Outcome:** foundational configuration and avatar-startup repairs are complete. The live model and provider path remains unverified because this machine cannot load the LiveKit native extension and its GPU is below the repository's stated planning assumption for PersonaPlex.
+
+## System status
+
+The static research demonstration remains the primary, local-first application. Its three conditions, TF-IDF/cosine ranking, fictional catalogue, consent gate, rule-based support and boundary responses, in-memory descriptive metrics, and non-identifying CSV export were preserved. The static Vercel build intentionally omits the FastAPI API and worker; it presents the live route as unavailable. The private live API is a separate local service, not a Vercel API deployment.
+
+No model was deployed, no provider was contacted, no real-world activities or research outcomes were created, and no API key or secret value was printed or added to the repository.
+
+## Follow-up deployment check
+
+A read-only Vercel account check found two READY production projects for this repository: `live` and the duplicate `live-zmd3`. The canonical `live` project is SSO protected; neither project has configured environment variables. The local `.env.live` has all required configuration fields, and the API readiness check returns configured, but those local values are not available to either hosted deployment. No provider values were displayed.
+
+The repository now has a same-origin Vercel Function entrypoint, a pinned LiveKit browser SDK build dependency, and a Python 3.12 LiveKit worker Dockerfile. These are source changes only; no Vercel project or LiveKit worker was deployed. A real Lucy video stream still requires the account's Tavus face to be verified and the worker/API to be deployed and tested. The private SSO boundary is retained; public participant access still requires shared admission controls and review.
+
+Follow-up source checks passed: `node tests/core.test.mjs` (10/10), `python -m unittest live.test_api -v` (9/9), `python -m unittest discover -s tests -p "test_*.py" -v` (6/6), static build, Python compilation, Node syntax checks, `npm ci --dry-run`, and built-page checks. The worker image build could not run because the local Docker daemon is not running. The hosted functions and provider chain remain untested.
+
+## Findings and repairs
+
+| Area | Finding | Action / status |
+| --- | --- | --- |
+| Live API readiness | The API checked that a PersonaPlex URL existed but did not validate its WebSocket origin or whether a protected Modal endpoint had both proxy credentials. It could issue a room token for a worker that would fail on its first model connection. | Added shared URL and proxy-credential validation. A `.modal.run` host now requires both credentials; direct private GPU endpoints can omit them. Credentials are only sent to `.modal.run` hosts. |
+| Environment loading | Both Python services loaded `.env.live` relative to the shell's current directory. Starting either service from another working directory silently skipped the file. | Both services now resolve `.env.live` from the repository path. |
+| Modal environment template | The tracked `live/.env.example` did not document the proxy-token variables used by the workspace's Modal inference script. | Added `MODAL_PROXY_KEY` and `MODAL_PROXY_SECRET`, with guidance for direct private endpoints. The actual `.env.live` remains ignored. |
+| Live worker dependency | `live/agent.py` imports `aiohttp` directly, but `live/requirements.txt` only relied on LiveKit to install it transitively. | Declared the compatible `aiohttp` range directly. |
+| Tavus PAL selection | A pre-existing local edit removed `TAVUS_PAL_ID` from `AvatarSession`, although the setup documents it as an optional custom PAL. | Preserved the local Modal-auth edit and restored optional PAL configuration. |
+| Avatar startup | The worker started the agent session as soon as Tavus accepted the conversation request; it did not wait for the avatar participant and video track to join. | Added a bounded wait for Tavus to join before starting agent audio. This follows the [LiveKit Tavus integration guidance](https://docs.livekit.io/agents/models/avatar/plugins/tavus/). It does not constitute a live provider test. |
+| Modal authentication | The workspace-only Modal script enables proxy authentication. The NVIDIA adapter supports a caller-owned `aiohttp` session, and Modal documents the `Modal-Key` / `Modal-Secret` headers for proxy tokens. | Kept the user's authenticated WebSocket session. The shared validator prevents incomplete tokens and prevents those headers from being sent to direct GPU hosts. See [Modal proxy authentication](https://modal.com/docs/guide/webhook-proxy-auth). |
+| Static deployment | Vercel builds only static assets and writes an explicit disabled live status. It does not deploy `live/api.py`, `live/agent.py`, GPU inference, or provider credentials. | Confirmed as intentional in `docs/deployment.md` and the build script, not a broken API route. Live calls require the private API and worker. |
+| LiveKit worker runtime | The installed package versions satisfy the repository's `<1.9` range, but importing the worker on this Windows host fails because Application Control blocks `livekit.local_inference._native`. The host is Python 3.14; the live setup specifies Python 3.11 or 3.12. | Environment blocker. The worker import, dispatch, model WebSocket and Tavus stream must be checked on a supported Linux/Python runtime. |
+| PersonaPlex inference | The utility tests cover validation, resampling and waveform shaping. This host has no installed `torch`, Gradio or `spaces` runtime. It detects an 8 GB RTX 5060 Laptop GPU, below the live setup's 24 GB+ planning assumption. | Inference, gated model access, cold start, streaming latency and generated output remain untested. Do not treat the offline Hugging Face lab as a live endpoint. |
+| Browser demo | The local `live/vendor/livekit-client.umd.js` exists, but the Playwright package needed by `scripts/browser-smoke.mjs` is not installed. | Browser smoke test could not start. The CI workflow installs Playwright and Chromium; run it in CI or a browser-test environment. |
+| Local Node runner | `node --test` failed with Windows `spawn EPERM`; it also discovered tests inside the pre-existing untracked nested project copy. | Running the tracked test file directly with `node tests/core.test.mjs` passed all 10 assertions. The nested copy was left untouched. A clean CI checkout does not contain that workspace-only duplicate. |
+| Hugging Face packaging | `.hf-stage09/` already exists, and `scripts/prepare_hf_space.py` deliberately refuses to overwrite it. | The packaging command was attempted and safely stopped before mutation. Preserved the existing generated folder. Rebuild only after the owner moves/removes that specific output. The existing folder contains the expected app, upstream model source and license files. |
+| Research data and prediction | The repository contains fictional/demo records only; there is no suitable validated dataset for a loneliness prediction model. | No regression model or outcome claim was added. Prediction remains deferred until an approved, suitable dataset and analysis protocol exist. |
+
+## Checks run
+
+| Check | Result |
+| --- | --- |
+| `node --test` | **Blocked in this shell:** runner subprocess creation returned `spawn EPERM`. |
+| `node tests/core.test.mjs` | **Passed:** 10/10 tests. |
+| `node --check` for app, core, live client and build/smoke scripts | **Passed.** |
+| `node scripts/build-web.mjs` | **Passed:** static preview generated with `configured:false` and no worker/API code. |
+| `python -m unittest discover -s tests -p "test_*.py" -v` | **Passed:** 6/6 PersonaPlex audio utility tests. |
+| `python -m unittest live.test_api -v` | **Passed:** 7/7 API tests, including Modal credentials, URL validation, consent, token issuance, throttling and secret-file access. |
+| `python -m compileall -q live huggingface/stage09 scripts modal_personaplex.py` | **Passed:** Python syntax compilation. |
+| `node scripts/browser-smoke.mjs` | **Could not start:** `playwright` is missing from local Node modules. |
+| Live worker import | **Blocked:** OS Application Control rejected the installed native extension; the Python 3.14 host is also outside the documented live runtime. |
+| Full PersonaPlex inference / LiveKit call / Tavus video | **Not run:** local model dependencies are absent, the available GPU is below the documented planning assumption, and no external provider session was started. |
+| Hugging Face packaging rebuild | **Safely stopped:** the helper refused to overwrite the existing `.hf-stage09/` output. |
+
+`pytest` is not installed, but the repository's Python tests use `unittest` and were run with the standard library. The stage 09 utility tests ran against the host's NumPy 2.5.5, while the Space requirements cap NumPy below 2.3; a clean Python 3.12 environment is still needed to verify the declared deployment environment.
+
+## Implementation roadmap
+
+| Stage | Work | Completion evidence |
+| --- | --- | --- |
+| 01 — Full system audit | Record architecture, configuration, dependencies, verified failures, foundational fixes and outstanding limits. | This report; config/API tests and static build pass. |
+| 02 — Backend and deployment | Keep the live API private; verify token grants, room dispatch, CORS/host boundaries, secret handling and static/live deployment separation. Replace process-local admission limits before any shared deployment. | Supported-runtime API checks and an explicit deployment review; no public live endpoint without authentication and quota controls. |
+| 03 — PersonaPlex | Build from the pinned upstream revision; verify model license/token, Modal or private GPU startup, authenticated WebSocket handshake, cold start, audio framing, interruption and measured latency. | Recorded fictional-only engineering run with provider logs redacted; no claim based on configuration presence alone. |
+| 04 — LiveKit | Verify worker registration, room dispatch, client SDK loading, microphone publication, returned audio, mute/end behavior, reconnect and three-minute shutdown. | Successful end-to-end test room using synthetic scenarios, plus failure-path checks. |
+| 05 — Avatar | Verify licensed face/PAL configuration, join timeout, real video/audio tracks, teardown and audiovisual timing under interruption. | Real Tavus stream observed and timing documented; unavailable or simulated video must remain clearly labelled. |
+| 06 — Human connection engine | Preserve the explainable baseline. If adding real opportunities, use verified, accessible sources and clear cost, location, availability and organiser provenance. | Relevance/accessibility review and human verification path; never present the existing synthetic catalogue as live listings. |
+| 07 — ELSEA safeguards | Review consent, privacy, retention, age gating, dependence prevention, output safety, human oversight and escalation with qualified institutional reviewers. Add independent safeguards before any participant access. | Documented threat/safety review and approved operating procedure; prompting alone is not moderation. |
+| 08 — Loneliness prediction | Defer logistic regression until data collection is approved and an appropriate, documented dataset is available. Predefine target, splits, calibration, bias checks and evaluation. | Reproducible validation with uncertainty and limitations; no synthetic or invented research results. |
+| 09 — Testing and deployment | Run Node and Python suites, browser checks, clean Space packaging, dependency/security review and supported-environment integration checks. | Green CI and a reproducible presentation/demo checklist; production readiness requires separate approval. |
+
+## Remaining verification gates
+
+Stage 01 is complete, and Stage 02 can proceed. The live provider chain is not proven functional: a supported Python/Linux worker environment, a real PersonaPlex GPU endpoint, LiveKit dispatch and browser session, and a licensed Tavus stream are still required to validate it. The local browser smoke test also needs Playwright. Do not describe the live avatar as working or use it with research participants until those checks succeed.

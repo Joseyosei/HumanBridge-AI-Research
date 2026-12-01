@@ -1,6 +1,5 @@
-"""Loopback-only pilot token server; do not expose publicly."""
+"""Private pilot token API; keep it behind SSO or equivalent access control."""
 from datetime import timedelta
-import hmac
 import os
 import threading
 import time
@@ -11,25 +10,33 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StrictBool, Field
+from pydantic import BaseModel, StrictBool
 from livekit.api import AccessToken, VideoGrants, RoomAgentDispatch, RoomConfiguration
+from live.config import personaplex_url_is_valid, proxy_auth_is_configured
 
-load_dotenv(".env.live")
 ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT / ".env.live")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 lock = threading.Lock()
 issued_until = 0.0
-REQUIRED = ("LIVEKIT_URL","LIVEKIT_API_KEY","LIVEKIT_API_SECRET","PERSONAPLEX_URL","TAVUS_API_KEY","TAVUS_FACE_ID","HB_DEMO_CODE")
+REQUIRED = (
+    "LIVEKIT_URL",
+    "LIVEKIT_API_KEY",
+    "LIVEKIT_API_SECRET",
+    "PERSONAPLEX_URL",
+    "TAVUS_API_KEY",
+    "TAVUS_FACE_ID",
+)
 
 def configured():
     return (os.getenv("HB_ENABLE_LIVE_DEMO") == "yes"
             and all(os.getenv(k) for k in REQUIRED)
-            and len(os.getenv("HB_DEMO_CODE", "")) >= 16)
+            and personaplex_url_is_valid()
+            and proxy_auth_is_configured())
 
 class Join(BaseModel):
     consent: StrictBool
     adult: StrictBool
-    code: str = Field(max_length=256)
 
 @app.middleware("http")
 async def headers(request: Request, call_next):
@@ -42,18 +49,18 @@ async def headers(request: Request, call_next):
     return response
 
 @app.get("/api/status")
+@app.get("/status")  # Vercel may strip the /api prefix for api/index.py.
 def status():
     return {"configured": configured(), "mode": "supervised-fictional-demonstration", "maxSeconds": 180}
 
 @app.post("/api/join")
+@app.post("/join")  # Vercel may strip the /api prefix for api/index.py.
 def join(data: Join):
     global issued_until
     if not configured():
         raise HTTPException(503, "Live inference is not configured.")
     if not data.consent or not data.adult:
         raise HTTPException(403, "Adult fictional-demo consent is required.")
-    if not hmac.compare_digest(data.code.encode(), os.environ["HB_DEMO_CODE"].encode()):
-        raise HTTPException(403, "Invalid demonstration access code.")
     with lock:
         now = time.monotonic()
         if now < issued_until:
