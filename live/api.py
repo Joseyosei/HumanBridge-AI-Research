@@ -72,7 +72,11 @@ def join(data: Join):
                                           can_subscribe=True, can_publish_data=False,
                                           can_publish_sources=["microphone"]))
                  .with_room_config(RoomConfiguration(agents=[
-                     RoomAgentDispatch(agent_name="humanbridge-live", metadata="fictional-demo-v1")
+                     RoomAgentDispatch(
+                         agent_name="humanbridge-live",
+                         metadata="fictional-demo-v1",
+                         deployment=os.getenv("HB_LIVEKIT_AGENT_DEPLOYMENT") or None,
+                     )
                  ])).to_jwt())
         issued_until = now + 180
     return {"url": os.environ["LIVEKIT_URL"], "token": token, "maxSeconds": 180}
@@ -102,3 +106,4 @@ def live_sdk():
         raise HTTPException(503, "Install the browser SDK first.")
     return FileResponse(path, media_type="application/javascript")
 app.mount("/docs", StaticFiles(directory=ROOT/"docs"), name="docs")
+
