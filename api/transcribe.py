@@ -84,3 +84,4 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Permissions-Policy", "camera=(), microphone=(self)")
         self.end_headers()
         self.wfile.write(body)
+

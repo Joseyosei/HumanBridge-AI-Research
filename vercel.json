@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/*.py": {
-      "includeFiles": "{live/**,src/**,docs/**,index.html}"
+      "includeFiles": "{live/api.py,live/config.py,live/events.py,live/local_speech.py,src/**,docs/**,index.html}"
     }
   },
   "headers": [
@@ -28,3 +28,4 @@
     }
   ]
 }
+
