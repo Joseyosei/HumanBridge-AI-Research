@@ -1,0 +1,17 @@
+.env
+.env.*
+.env.live
+.git/
+.venv/
+node_modules/
+dist/
+.hf-stage09/
+HumanBridge-AI-Research/
+tests/
+huggingface/
+artifacts/
+modal_personaplex.py
+scripts/modal_personaplex.py
+live/vendor/
+.livekit-stage/
+.hb-build-fallback-*/

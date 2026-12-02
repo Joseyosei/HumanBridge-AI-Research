@@ -1,6 +1,9 @@
-"""Loopback-only pilot token server; do not expose publicly."""
+"""Private pilot token API; keep it behind SSO or equivalent access control."""
+import asyncio
 from datetime import timedelta
 import hmac
+import importlib.util
+import ipaddress
 import os
 import threading
 import time
@@ -11,25 +14,39 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StrictBool, Field
+from pydantic import BaseModel, StrictBool
 from livekit.api import AccessToken, VideoGrants, RoomAgentDispatch, RoomConfiguration
+from live.config import personaplex_url_is_valid, proxy_auth_is_configured
+from live.events import EventSourceError, search_events
 
-load_dotenv(".env.live")
 ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT / ".env.live")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 lock = threading.Lock()
 issued_until = 0.0
-REQUIRED = ("LIVEKIT_URL","LIVEKIT_API_KEY","LIVEKIT_API_SECRET","PERSONAPLEX_URL","TAVUS_API_KEY","TAVUS_FACE_ID","HB_DEMO_CODE")
+REQUIRED = (
+    "LIVEKIT_URL",
+    "LIVEKIT_API_KEY",
+    "LIVEKIT_API_SECRET",
+    "PERSONAPLEX_URL",
+    "TAVUS_API_KEY",
+    "TAVUS_FACE_ID",
+)
 
 def configured():
     return (os.getenv("HB_ENABLE_LIVE_DEMO") == "yes"
             and all(os.getenv(k) for k in REQUIRED)
-            and len(os.getenv("HB_DEMO_CODE", "")) >= 16)
+            and personaplex_url_is_valid()
+            and proxy_auth_is_configured())
 
 class Join(BaseModel):
     consent: StrictBool
     adult: StrictBool
-    code: str = Field(max_length=256)
+
+class EventSearch(BaseModel):
+    keyword: str
+    city: str
+    countryCode: str
 
 @app.middleware("http")
 async def headers(request: Request, call_next):
@@ -42,18 +59,18 @@ async def headers(request: Request, call_next):
     return response
 
 @app.get("/api/status")
+@app.get("/status")  # Vercel may strip the /api prefix for api/index.py.
 def status():
     return {"configured": configured(), "mode": "supervised-fictional-demonstration", "maxSeconds": 180}
 
 @app.post("/api/join")
+@app.post("/join")  # Vercel may strip the /api prefix for api/index.py.
 def join(data: Join):
     global issued_until
     if not configured():
         raise HTTPException(503, "Live inference is not configured.")
     if not data.consent or not data.adult:
         raise HTTPException(403, "Adult fictional-demo consent is required.")
-    if not hmac.compare_digest(data.code.encode(), os.environ["HB_DEMO_CODE"].encode()):
-        raise HTTPException(403, "Invalid demonstration access code.")
     with lock:
         now = time.monotonic()
         if now < issued_until:
@@ -65,10 +82,71 @@ def join(data: Join):
                                           can_subscribe=True, can_publish_data=False,
                                           can_publish_sources=["microphone"]))
                  .with_room_config(RoomConfiguration(agents=[
-                     RoomAgentDispatch(agent_name="humanbridge-live", metadata="fictional-demo-v1")
+                     RoomAgentDispatch(
+                         agent_name="humanbridge-live",
+                         metadata="fictional-demo-v1",
+                         deployment=os.getenv("HB_LIVEKIT_AGENT_DEPLOYMENT") or None,
+                     )
                  ])).to_jwt())
         issued_until = now + 180
     return {"url": os.environ["LIVEKIT_URL"], "token": token, "maxSeconds": 180}
+
+@app.post("/api/events")
+@app.post("/events")
+def events(data: EventSearch):
+    try:
+        return search_events(data.keyword, data.city, data.countryCode)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except EventSourceError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+@app.post("/api/transcribe")
+@app.post("/transcribe")
+async def transcribe(request: Request):
+    if os.getenv("HB_ENABLE_LOCAL_STT") != "yes":
+        raise HTTPException(503, "Local speech recognition is not enabled on this server.")
+    token = os.getenv("HB_TRANSCRIPTION_TOKEN", "").strip()
+    client_host = request.client.host if request.client else ""
+    try:
+        is_loopback = ipaddress.ip_address(client_host).is_loopback
+    except ValueError:
+        is_loopback = False
+    if not is_loopback and (not token or not hmac.compare_digest(
+        request.headers.get("authorization", ""), "Bearer " + token
+    )):
+        raise HTTPException(401, "Speech recognition authorization is required.")
+    media_type = request.headers.get("content-type", "").split(";", 1)[0].strip()
+    if media_type not in {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/mpeg"}:
+        raise HTTPException(415, "Unsupported audio format.")
+    try:
+        declared_length = int(request.headers.get("content-length", "0"))
+    except ValueError as exc:
+        raise HTTPException(400, "Invalid audio size.") from exc
+    if declared_length > 8 * 1024 * 1024:
+        raise HTTPException(413, "Audio must be no larger than 8 MB.")
+    chunks = bytearray()
+    async for chunk in request.stream():
+        if len(chunks) + len(chunk) > 8 * 1024 * 1024:
+            raise HTTPException(413, "Audio must be no larger than 8 MB.")
+        chunks.extend(chunk)
+    audio = bytes(chunks)
+    if not audio:
+        raise HTTPException(413, "Audio must be between 1 byte and 8 MB.")
+    try:
+        from live.local_speech import transcribe_audio
+        text = await asyncio.to_thread(transcribe_audio, audio)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"text": text}
+
+@app.get("/api/transcribe")
+@app.get("/transcribe")
+def transcribe_status():
+    configured = os.getenv("HB_ENABLE_LOCAL_STT") == "yes" and importlib.util.find_spec("faster_whisper") is not None
+    return {"configured": configured}
 
 @app.get("/")
 def home():

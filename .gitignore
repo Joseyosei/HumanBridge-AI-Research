@@ -229,3 +229,5 @@ live/vendor/
 artifacts/
 
 .hf-stage09/
+.hb-build-fallback-*/
+.livekit-stage/
