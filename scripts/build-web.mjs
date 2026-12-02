@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const source = p => resolve(root,p);
 await rm('dist',{recursive:true,force:true});
 for(const path of ['src','docs','live','live-assets']) await mkdir('dist/'+path,{recursive:true});
-for(const file of ['index.html','src/style.css','src/features.css','src/app.mjs','src/core.mjs','docs/research.md','docs/architecture.md','docs/demo.md','docs/live.md']) await copyFile(source(file),'dist/'+file);
+for(const file of ['index.html','src/style.css','src/motion.css','src/features.css','src/app.mjs','src/core.mjs','docs/research.md','docs/architecture.md','docs/demo.md','docs/live.md']) await copyFile(source(file),'dist/'+file);
 await mkdir('dist/live-assets/vendor',{recursive:true});
 await copyFile(source('live/live.css'),'dist/live-assets/live.css');
 const liveKitSdk = source('node_modules/livekit-client/dist/livekit-client.umd.js');
