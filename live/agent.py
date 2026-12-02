@@ -1,15 +1,22 @@
 """Experimental full-duplex pilot. Run on a private worker; no real participant use."""
 import asyncio
 import os
+from pathlib import Path
+
+import aiohttp
 from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT / ".env.live")
+
+from live.config import personaplex_proxy_headers, personaplex_url_is_valid
 from livekit import agents
 from livekit.agents import Agent, AgentServer, AgentSession, room_io
 from livekit.plugins import nvidia, tavus
 
-load_dotenv(".env.live")
 AGENT_NAME = "humanbridge-live"
 PROMPT = (
-    "You are Bridge, an AI research assistant, not a human or therapist. "
+    "You are Lucy, an AI research assistant, not a human or therapist. "
     "This is a fictional adult demonstration about finding social activities. "
     "Speak naturally, briefly and respectfully. Encourage human connections and user autonomy. "
     "Suggest general activities such as clubs, libraries, volunteering or a walk, not invented real events. "
@@ -25,10 +32,14 @@ async def bridge(ctx: agents.JobContext):
     if os.getenv("HB_ENABLE_LIVE_DEMO") != "yes" or ctx.job.metadata != "fictional-demo-v1":
         ctx.shutdown(reason="Pilot not enabled or invalid dispatch")
         return
+    http_session = aiohttp.ClientSession(headers=personaplex_proxy_headers())
+    ctx.add_shutdown_callback(http_session.close)
+
     model = nvidia.realtime.RealtimeModel(
         base_url=os.environ["PERSONAPLEX_URL"],
         voice="NATF2",
         text_prompt=PROMPT,
+        http_session=http_session,
     )
     session = AgentSession(llm=model)
     avatar = tavus.AvatarSession(
@@ -42,8 +53,13 @@ async def bridge(ctx: agents.JobContext):
     async def cleanup():
         timer.cancel()
     ctx.add_shutdown_callback(cleanup)
+
+    async def start_avatar():
+        await avatar.start(session, room=ctx.room)
+        await avatar.wait_for_join(timeout=45)
+
     try:
-        await asyncio.wait_for(avatar.start(session, room=ctx.room), timeout=45)
+        await asyncio.wait_for(start_avatar(), timeout=55)
         await session.start(
             room=ctx.room,
             agent=Agent(instructions=PROMPT),
@@ -60,4 +76,10 @@ if __name__ == "__main__":
                  "PERSONAPLEX_URL", "TAVUS_API_KEY", "TAVUS_FACE_ID"):
         if not os.getenv(name):
             raise SystemExit("Missing required configuration: " + name)
+    if not personaplex_url_is_valid():
+        raise SystemExit("PERSONAPLEX_URL must be a ws:// or wss:// origin without a path.")
+    try:
+        personaplex_proxy_headers()
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from None
     agents.cli.run_app(server)

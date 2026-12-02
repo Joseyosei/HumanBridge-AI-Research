@@ -1,0 +1,85 @@
+.event-finder,
+.local-model-panel {
+  margin: 18px 0;
+  padding: 18px;
+  border: 1px solid var(--line, #d9e0d6);
+  border-radius: 16px;
+  background: #f8faf6;
+}
+
+.event-finder h3,
+.local-model-panel h3 {
+  margin: 4px 0 8px;
+}
+
+.event-finder > p,
+.local-model-panel > p {
+  margin: 8px 0;
+}
+
+.event-finder > button,
+.local-model-panel > button {
+  margin: 12px 0 4px;
+}
+
+.event-finder input,
+.event-finder select,
+.local-model-panel input,
+.local-model-panel select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid #aabdb0;
+  border-radius: 10px;
+  background: white;
+  font: inherit;
+}
+
+.event-results {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.event-search-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 8px 0;
+}
+
+.event-search-links a,
+.real-event a {
+  font-weight: 700;
+}
+
+.real-event {
+  background: #fff;
+}
+
+.real-event a {
+  justify-self: start;
+}
+
+.local-model-panel {
+  margin-top: 0;
+  background: #f5f8f5;
+}
+
+.local-model-panel .eyebrow,
+.event-finder .eyebrow {
+  color: #557568;
+}
+
+#mic[aria-pressed="true"] {
+  background: #9e4c3b;
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .event-finder,
+  .local-model-panel {
+    padding: 14px;
+  }
+}

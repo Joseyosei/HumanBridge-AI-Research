@@ -1,8 +1,13 @@
 {
   "framework": null,
-  "installCommand": "",
+  "installCommand": "npm ci",
   "buildCommand": "node scripts/build-web.mjs",
   "outputDirectory": "dist",
+  "functions": {
+    "api/*.py": {
+      "includeFiles": "{live/**,src/**,docs/**,index.html}"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

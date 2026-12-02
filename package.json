@@ -1,0 +1,11 @@
+{
+  "name": "humanbridge-ai-research",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "livekit-client": "2.25.0"
+  }
+}

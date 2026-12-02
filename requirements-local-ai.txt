@@ -1,0 +1,4 @@
+# Optional, CPU-capable local speech transcription for the baseline microphone.
+# Install separately from the LiveKit production worker dependencies.
+uvicorn[standard]>=0.30,<1
+faster-whisper>=1.1,<2
