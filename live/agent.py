@@ -56,15 +56,28 @@ async def bridge(ctx: agents.JobContext):
 
     async def start_avatar():
         await avatar.start(session, room=ctx.room)
-        await avatar.wait_for_join(timeout=45)
 
     try:
+        # Start RoomIO immediately after Tavus creates its conversation. Waiting
+        # for the remote video participant here delays mic subscription while
+        # the browser is already publishing audio and counting down the call.
         await asyncio.wait_for(start_avatar(), timeout=55)
+        visitor = next(
+            (p for p in ctx.room.remote_participants.values()
+             if p.identity.startswith("visitor-")),
+            None,
+        )
+        input_options = room_io.AudioInputOptions(
+            pre_connect_audio=True,
+            pre_connect_audio_timeout=8.0,
+        )
         await session.start(
             room=ctx.room,
             agent=Agent(instructions=PROMPT),
             room_options=room_io.RoomOptions(
+                audio_input=input_options,
                 audio_output=False,
+                **({"participant_identity": visitor.identity} if visitor else {}),
             ),
         )
     except Exception:
