@@ -72,7 +72,7 @@ function halt() {
   utterance = null;
   window.speechSynthesis?.cancel();
   $("avatar").classList.remove("speaking", "listening");
-  $("avatar-status").textContent = "Ready · AI persona";
+  $("avatar-status").textContent = "Lucy live session · start below";
   $("mic").textContent = "🎙️ Speak a message";
   $("mic").setAttribute("aria-pressed", "false");
 }
@@ -95,7 +95,7 @@ function speak(text) {
     if (generation !== epoch) return;
     utterance = null;
     $("avatar").classList.remove("speaking");
-    $("avatar-status").textContent = "Ready · AI persona";
+    $("avatar-status").textContent = "Lucy live session · start below";
   };
   speech.onend = done;
   speech.onerror = () => {
@@ -114,6 +114,7 @@ function showResults(results, ranked) {
   }
   for (const item of results) {
     const card = el("article", null, "activity");
+    card.dataset.searchTitle = item.title;
     card.append(
       el("h3", item.title),
       el("p", item.description),
@@ -125,6 +126,10 @@ function showResults(results, ranked) {
         : "No keyword match · general suggestion";
       card.append(el("span", matchText, "score"));
     }
+    card.append(
+      el("p", "Search for real listings related to this example. HumanBridge does not verify external results.", "muted"),
+      makeSearchLinks(item.title, $("event-city")?.value.trim() ?? ""),
+    );
     const button = el("button", "Select this example", "secondary");
     button.type = "button";
     button.onclick = () => {
@@ -142,10 +147,13 @@ function slug(value) {
 }
 
 function makeSearchLinks(keyword, city) {
+  const query = `${keyword} events${city ? ` in ${city}` : ""}`;
   const links = [
-    ["Google Events", `https://www.google.com/search?tbm=ev&q=${encodeURIComponent(`${keyword} events ${city}`)}`],
-    ["Eventbrite search", `https://www.eventbrite.com/d/${slug(city)}/${slug(keyword)}-events/`],
-    ["Meetup search", `https://www.meetup.com/find/?keywords=${encodeURIComponent(keyword)}&location=${encodeURIComponent(city)}`],
+    ["Google Events", `https://www.google.com/search?tbm=ev&q=${encodeURIComponent(query)}`],
+    ["Eventbrite search", city
+      ? `https://www.eventbrite.com/d/${slug(city)}/${slug(keyword)}-events/`
+      : `https://www.google.com/search?q=${encodeURIComponent(`site:eventbrite.com ${query}`)}`],
+    ["Meetup search", `https://www.meetup.com/find/?keywords=${encodeURIComponent(keyword)}${city ? `&location=${encodeURIComponent(city)}` : ""}`],
   ];
   const wrapper = el("div", null, "event-search-links");
   for (const [label, href] of links) {
@@ -156,6 +164,13 @@ function makeSearchLinks(keyword, city) {
     wrapper.append(link);
   }
   return wrapper;
+}
+
+function refreshActivitySearchLinks(city) {
+  for (const card of all(".activity[data-search-title]")) {
+    const links = card.querySelector(".event-search-links");
+    if (links) links.replaceWith(makeSearchLinks(card.dataset.searchTitle, city));
+  }
 }
 
 function formatEventDate(value) {
@@ -204,6 +219,7 @@ function buildEventFinder() {
   city.maxLength = 100;
   city.placeholder = "e.g. Manchester";
   city.autocomplete = "off";
+  city.addEventListener("input", () => refreshActivitySearchLinks(city.value.trim()));
   panel.append(cityLabel, city);
 
   const countryLabel = el("label", "Country");
@@ -226,7 +242,6 @@ function buildEventFinder() {
   const results = el("div", null, "event-results");
   results.id = "event-results";
   results.setAttribute("aria-live", "polite");
-  panel.hidden = true;
   panel.append(button, status, results);
   $("lab").querySelector(".layout").insertAdjacentElement("afterend", panel);
 
@@ -349,6 +364,21 @@ function buildLocalModelPanel() {
 
 const localModel = buildLocalModelPanel();
 const eventFinder = buildEventFinder();
+const lucyFrame = $("avatar").querySelector("iframe");
+lucyFrame.addEventListener("load", () => {
+  const fitFrame = () => {
+    try {
+      const height = lucyFrame.contentDocument.documentElement.scrollHeight;
+      if (height) lucyFrame.style.height = `${Math.min(1250, Math.max(620, height))}px`;
+    } catch {
+      // Keep the fixed CSS height if the frame is ever served cross-origin.
+    }
+  };
+  fitFrame();
+  if (window.ResizeObserver && lucyFrame.contentDocument?.documentElement) {
+    new ResizeObserver(fitFrame).observe(lucyFrame.contentDocument.documentElement);
+  }
+});
 
 const consentText = [...$("consent").closest("label").childNodes]
   .find(node => node.nodeType === Node.TEXT_NODE);
@@ -463,13 +493,13 @@ function setMode(next) {
   $("voice-status").textContent = "";
   all("[data-mode]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === mode)));
   $("condition").textContent = mode === "D" ? "OPTIONAL PREVIEW · NOT A RESEARCH CONDITION" : `02 / CONDITION ${mode}`;
-  $("mode-title").textContent = ({ A: "Activity directory", B: "Text assistant", C: "Meet Bridge", D: "Local AI preview" })[mode];
+  $("mode-title").textContent = ({ A: "Activity directory", B: "Text assistant", C: "Meet Lucy", D: "Local AI preview" })[mode];
   $("avatar").hidden = mode !== "C";
   $("voice").hidden = mode !== "C";
   $("conversation").hidden = mode === "A";
   $("directory").hidden = mode !== "A";
   localModel.panel.hidden = mode !== "D";
-  eventFinder.hidden = mode !== "D";
+  eventFinder.hidden = false;
   $("message").disabled = false;
   $("chat").querySelector("button").disabled = false;
   $("apply").disabled = false;
@@ -534,7 +564,7 @@ function startBrowserSpeechRecognition(Speech) {
       if (generation !== epoch) return;
       recognition = null;
       $("avatar").classList.remove("listening");
-      $("avatar-status").textContent = "Ready · AI persona";
+      $("avatar-status").textContent = "Lucy live session · start below";
     };
     instance.start();
   } catch {
@@ -593,7 +623,7 @@ async function startRecording() {
       discardRecording = false;
       releaseMicrophone();
       $("avatar").classList.remove("listening");
-      $("avatar-status").textContent = "Ready · AI persona";
+        $("avatar-status").textContent = "Lucy live session · start below";
       $("mic").textContent = "🎙️ Speak a message";
       $("mic").setAttribute("aria-pressed", "false");
       $("mic").disabled = false;
