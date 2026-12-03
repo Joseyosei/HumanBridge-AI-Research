@@ -13,7 +13,7 @@ jobs:
       - run: npm ci
       - run: node scripts/build-web.mjs
       - run: test -f dist/index.html && test -f dist/live/index.html && test -f dist/src/core.mjs && test -f dist/src/features.css && test -f dist/live-assets/vendor/livekit-client.umd.js && test ! -f dist/live/api.py && test ! -f dist/live/agent.py
-      - run: node --input-type=module -e "import fs from 'node:fs'; if(JSON.parse(fs.readFileSync('dist/api/status.json')).configured) process.exit(1)"
+      - run: node --input-type=module -e "import fs from 'node:fs'; const client=fs.readFileSync('dist/live-assets/live.mjs','utf8'); for (const name of ['LIVEKIT_API_SECRET','TAVUS_API_KEY','MODAL_PROXY_SECRET']) if (client.includes(name)) process.exit(1)"
 
       - name: Verify alternate live directory build
         working-directory: live
